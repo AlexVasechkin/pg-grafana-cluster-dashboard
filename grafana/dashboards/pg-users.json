@@ -172,12 +172,12 @@
     {
       "type": "stat",
       "id": 1,
-      "title": "Сбор данных о ролях с лидера $pg_cluster (job $job)",
+      "title": "Сбор данных о ролях $pg_cluster (job $job)",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
       },
-      "description": "1 = экспортёр пользователей (job $job) на лидере отвечает. 0 = лидера нет или его экспортёр недоступен: пустые таблицы ниже тогда НЕ означают «всё хорошо».",
+      "description": "1 = хотя бы один экспортёр пользователей (job $job) кластера отвечает. 0 = все экспортёры недоступны: пустые таблицы ниже тогда НЕ означают «всё хорошо».",
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -192,7 +192,7 @@
           },
           "refId": "A",
           "instant": true,
-          "expr": "count(up{job=\"$job\", pg_cluster=\"$pg_cluster\"} == 1 and on(pg_cluster, node) (pgcls_node_is_primary == 1)) or vector(0)"
+          "expr": "max(up{job=\"$job\", pg_cluster=\"$pg_cluster\"}) or vector(0)"
         }
       ],
       "fieldConfig": {
@@ -202,7 +202,7 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "НЕТ ДАННЫХ С ЛИДЕРА — пустые таблицы ниже не означают «всё хорошо»",
+                  "text": "НЕТ ДАННЫХ — пустые таблицы ниже не означают «всё хорошо»",
                   "color": "red",
                   "index": 0
                 },
@@ -278,7 +278,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname, rolcanlogin, rolsuper) (1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolcanlogin, rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) (pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} < time()) and on(pg_cluster, node) (pgcls_node_is_primary == 1) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
+          "expr": "max by (rolname, rolcanlogin, rolsuper) (1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolcanlogin, rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) (pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} < time()) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
           "refId": "A",
           "format": "table",
           "instant": true
@@ -288,7 +288,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname) ((time() - pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} > 0) and on(pg_cluster, node) (pgcls_node_is_primary == 1) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
+          "expr": "max by (rolname) ((time() - pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} > 0) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
           "refId": "B",
           "format": "table",
           "instant": true
@@ -515,7 +515,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname, rolcanlogin, rolsuper) (1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolcanlogin, rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) (pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 259200) and on(pg_cluster, node) (pgcls_node_is_primary == 1) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
+          "expr": "max by (rolname, rolcanlogin, rolsuper) (1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolcanlogin, rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) (pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 259200) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
           "refId": "A",
           "format": "table",
           "instant": true
@@ -525,7 +525,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname) ((pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 259200) and on(pg_cluster, node) (pgcls_node_is_primary == 1) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
+          "expr": "max by (rolname) ((pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 259200) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
           "refId": "B",
           "format": "table",
           "instant": true
@@ -752,7 +752,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname, rolcanlogin, rolsuper) (1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolcanlogin, rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) (pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 604800) and on(pg_cluster, node) (pgcls_node_is_primary == 1) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
+          "expr": "max by (rolname, rolcanlogin, rolsuper) (1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolcanlogin, rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) (pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 604800) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
           "refId": "A",
           "format": "table",
           "instant": true
@@ -762,7 +762,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname) ((pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 604800) and on(pg_cluster, node) (pgcls_node_is_primary == 1) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
+          "expr": "max by (rolname) ((pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} - time() >= 0 < 604800) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
           "refId": "B",
           "format": "table",
           "instant": true
@@ -1011,7 +1011,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (role, membership, inherit, admin, role_super) (pgcls_role_membership_depth{job=\"$job\", pg_cluster=\"$pg_cluster\", rolname=\"$rolname\"} and on(pg_cluster, node) (pgcls_node_is_primary == 1))",
+          "expr": "max by (role, membership, inherit, admin, role_super) (pgcls_role_membership_depth{job=\"$job\", pg_cluster=\"$pg_cluster\", rolname=\"$rolname\"})",
           "refId": "A",
           "format": "table",
           "instant": true
@@ -1208,7 +1208,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname, rolcanlogin) (pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolsuper=\"true\"} and on(pg_cluster, node) (pgcls_node_is_primary == 1))",
+          "expr": "max by (rolname, rolcanlogin) (pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolsuper=\"true\"})",
           "refId": "A",
           "format": "table",
           "instant": true
@@ -1218,7 +1218,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname) (((1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolsuper=\"true\"}) or on(pg_cluster, node, rolname) (0 * pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolsuper=\"true\"})) and on(pg_cluster, node) (pgcls_node_is_primary == 1))",
+          "expr": "max by (rolname) (((1000 * pgcls_role_valid_until_seconds{job=\"$job\", pg_cluster=\"$pg_cluster\"} and on(pg_cluster, node, rolname) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolsuper=\"true\"}) or on(pg_cluster, node, rolname) (0 * pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolsuper=\"true\"})))",
           "refId": "B",
           "format": "table",
           "instant": true
@@ -1366,7 +1366,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "max by (rolname, rolsuper) (pgcls_role_members_count{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolcanlogin=\"false\"} and on(pg_cluster, node) (pgcls_node_is_primary == 1) and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"} and on(pg_cluster, node, rolname) pgcls_role_schema_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", schema=\"$schema\"})",
+          "expr": "max by (rolname, rolsuper) (pgcls_role_members_count{job=\"$job\", pg_cluster=\"$pg_cluster\"} * on(pg_cluster, node, rolname) group_left(rolsuper) pgcls_role_info{job=\"$job\", pg_cluster=\"$pg_cluster\", rolcanlogin=\"false\"} and on(pg_cluster, node, rolname) pgcls_role_db_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"} and on(pg_cluster, node, rolname) pgcls_role_schema_access{job=\"$job\", pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", schema=\"$schema\"})",
           "refId": "A",
           "format": "table",
           "instant": true
