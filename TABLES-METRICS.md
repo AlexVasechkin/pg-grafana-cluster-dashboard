@@ -295,10 +295,15 @@ postgres_exporter на NULL ругается и пропускает значе�
 
 ---
 
-## 7. Структура дашборда
+## 7. Структура дашборда на `pgcol_*`
 
-`uid: pg-tables`, заголовок «PostgreSQL — таблицы и сущности», `refresh: 30s`.
-В скобках — идентификаторы требований из заголовков панелей.
+`uid: pg-tables-custom`, заголовок «PostgreSQL — таблицы и сущности (кастомные
+`pgcol_*`)», `refresh: 30s`. В скобках — идентификаторы требований из заголовков панелей.
+
+> Дашборд `uid: pg-tables` («PostgreSQL — таблицы и сущности») построен на **штатных**
+> метриках `pg_*` — см. §11. Эти метрики (`pgcol_*`) остались за отдельным дашбордом,
+> потому что только они дают bloat, фрагментацию индексов, партиции и размеры
+> heap/index/toast по отдельности.
 
 | Секция | Панели |
 |---|---|
@@ -315,7 +320,7 @@ postgres_exporter на NULL ругается и пропускает значе�
 
 ---
 
-## 8. Фильтры
+## 8. Фильтры дашборда на `pgcol_*`
 
 | № | Переменная | Тип | Зависит от | Запрос |
 |:-:|---|---|---|---|
@@ -383,3 +388,101 @@ postgres_exporter на NULL ругается и пропускает значе�
 | Настройки | `track_io_timing=on` (поэтому `cpu_time_ms` осмыслен и не равен `total_time_ms`), `pg_stat_statements.max=5000`, `shared_preload_libraries=pg_stat_statements` |
 
 Метрик `pgcol_*` в хранилище: **46**.
+
+---
+
+## 11. Вариант на штатных метриках postgres_exporter
+
+`grafana/dashboards/pg-tables.json` (`uid: pg-tables`) переделан под **штатные
+метрики и штатные метки** экспортёра: он работает на обычном postgres_exporter без
+`queries.yaml`. Генератор — `scripts/gen-pg-tables.py`, 38 панелей в 5 секциях,
+все 62 запроса проверены на живых данных.
+
+### 11.1. Штатные метки вместо кастомных
+
+| В `pgcol_*` | В штатных метриках | Примечание |
+|---|---|---|
+| `db_name` | **`datname`** | ставит сам экспортёр |
+| `schema` | **`schemaname`** | |
+| `table` | **`relname`** | |
+| `index` | **`indexrelname`** | только в `pg_statio_user_indexes` |
+| `pg_cluster`, `node` | **`instance`** (+ `job`) | из скрейп-конфига; `server` (`host:port`) есть лишь у части метрик, поэтому опорная метка — `instance` |
+| `queryid`, `user`, `query` | `queryid`, `user` — **без `query`** | текста запроса в штатных метриках нет |
+| `is_partition`, `parent`, `bounds` | — | партиций в штатных метриках нет |
+
+Фильтры дашборда: `$ds` → `$instance` → `$datname` → `$schemaname` (мульти + All) →
+`$relname`. Якорь `$instance` — `pg_stat_user_tables_size_bytes`, а не `pg_up`: эту
+метрику отдаёт только экспортёр с включённым коллектором `stat_user_tables`, иначе в
+списке появляются экспортёры, у которых табличных метрик нет (проверено: `pg_up` и
+`pg_database_size_bytes` отдаются даже при `DISABLE_DEFAULT_METRICS=true`).
+
+### 11.2. Что отдают штатные коллекторы
+
+Проверено на postgres_exporter v0.15.0: **388 метрик `pg_*`, 1336 серий** на фикстуре.
+
+| Коллектор | Метрики | Метки |
+|---|---|---|
+| `stat_user_tables` | 20: `size_bytes` (= `pg_total_relation_size`), `n_live_tup`, `n_dead_tup`, **`n_mod_since_analyze`**, `seq_scan`, `seq_tup_read`, `idx_scan`, `idx_tup_fetch`, `n_tup_ins/upd/del/hot_upd`, `vacuum_count`, `autovacuum_count`, `analyze_count`, `autoanalyze_count`, `last_vacuum`, `last_autovacuum`, `last_analyze`, `last_autoanalyze` | `datname, schemaname, relname` |
+| `statio_user_tables` | 8: `heap/idx/toast/tidx_blocks_hit`, `…_read` | `datname, schemaname, relname` |
+| `statio_user_indexes` | 2: `idx_blks_hit_total`, `idx_blks_read_total` | `schemaname, relname, indexrelname` — **без `datname`** |
+| `stat_database` | 24: `xact_commit/rollback`, `blks_hit/read`, `blk_read_time/write_time`, `temp_bytes/files`, `deadlocks`, `numbackends`, `tup_*`, `conflicts_*` | `datid, datname` |
+| `database` | `pg_database_size_bytes` | `datname` |
+| `stat_statements` | 5: `calls_total`, `seconds_total`, `rows_total`, `block_read_seconds_total`, `block_write_seconds_total` | `datname, user, queryid` |
+| `locks` | `pg_locks_count` | `datname, mode` |
+| `long_running_transactions` | 2: число и `oldest_timestamp_seconds` | — |
+| `settings` | 259 метрик `pg_settings_*` | `server` |
+
+Включать их нужно явно (в `compose.yaml` стенда это сделано):
+
+```
+--collector.stat_user_tables --collector.statio_user_tables
+--collector.statio_user_indexes --collector.stat_statements
+--collector.long_running_transactions
+```
+
+### 11.3. Что штатные метрики дают, а кастомные не давали
+
+| Возможность | Почему важно |
+|---|---|
+| 🎯 **`n_mod_since_analyze`** — закрывает **M36** целиком | теперь «устаревшая статистика» определяется не возрастом анализа, а долей изменённых строк. На панели «Изменено с анализа против порога autoanalyze» порог считается прямо из `pg_settings_autovacuum_analyze_threshold + scale_factor × n_live_tup` — видно, когда autoanalyze обязан сработать |
+| 🎯 **M42** `pg.qry.qps` | `sum(rate(pg_stat_statements_calls_total))` — точный QPS без кастомных запросов |
+| 🎯 **M29** `pg.qry.long_running` | `pg_long_running_transactions` + возраст старейшей; выражение обёрнуто в `and (… > 0)`, иначе при отсутствии долгих транзакций получается возраст от epoch |
+| Блочная статистика по таблице и индексу | `pg_statio_*` даёт cache hit отдельной таблицы и IO отдельного индекса, чего в `pgcol_*` не было |
+| Сессии по состояниям, локи по режимам | `pg_stat_activity_count{state}`, `pg_locks_count{mode}` |
+
+### 11.4. Что потеряно и чем это лечится
+
+| Потеря | Последствие на дашборде | Лечение |
+|---|---|---|
+| **Нет `pg_stat_user_indexes`** (`idx_scan`, размер индекса) | **M33** закрывается приблизительно: «неиспользуемый индекс» определяется по нулевому блочному IO (`pg_statio_user_indexes`), а не по `idx_scan == 0` | кастомный запрос `pgcol_index` |
+| **Нет bloat таблиц и фрагментации индексов** | **M34** не закрывается вообще | `pgcol_table_bloat`, `pgcol_index_frag` (§3 B, D) |
+| **Нет текста запроса** | в топе запросов только `queryid` | `SELECT query FROM pg_stat_statements WHERE queryid = <id>` либо `pgcol_statement` с меткой `query` |
+| **Нет партиций** (`parent`, `bounds`) | секции партиций нет | `pgcol_partition` |
+| **Нет heap/index/toast по отдельности** | только суммарный `size_bytes` | `pgcol_table_heap_bytes` и соседние |
+| `pg_locks_count` **не делит granted/waiting** | **M26** (очередь блокировок) из него не получить | `pgcls_locks_count{granted}` кластерного набора |
+
+Эти ограничения выписаны прямо на дашборде — текстовой панелью в секции «Запросы»,
+чтобы человек, открывший его в проде, не искал пропавшие панели.
+
+### 11.5. Структура
+
+| Секция | Панели |
+|---|---|
+| **0. Обзор БД** · M21, M28, M29, M40 | 8 stat-панелей (размер БД, соединения, cache hit, deadlock'и за сутки, долгие транзакции и возраст старейшей, локи, активные бэкенды); TPS commit/rollback; rollback ratio; temp-спиллы; сессии по состояниям; локи по режимам; блочный IO |
+| **1. Таблицы — обзор** · M36, M40 | таблица «размер, вакуум, анализ» (размер, живые/мёртвые строки, изменено с анализа, два возраста обслуживания, `0 → «никогда»`); топ по доле мёртвых строк; топ по доле изменённых с анализа; размер таблиц; seq scan /с |
+| **2. Таблица `$relname`** · M36, M40 | размер; живые/мёртвые; изменено с анализа **против порога autoanalyze**; возрасты обслуживания; счётчики вакуумов/анализов; HOT-ratio; cache hit таблицы; tuple-операции; сканы; прочитано строк |
+| **3. Индексы** · M33 | таблица активности индексов (блоков из кэша и с диска, за период и в секунду); IO индексов топ-10 |
+| **4. Запросы** · M27, M32, M42 | таблица топ-15 по времени (время, вызовы, среднее, строки, IO-чтение); прирост времени топ-10; IO-время; вызовы и строки (QPS); текстовая панель с ограничениями |
+
+### 11.6. Проверено на стенде
+
+| Что | Результат |
+|---|---|
+| Запросов панелей | **62**, все возвращают данные, синтаксических ошибок 0 |
+| `$instance` | `['postgres-exporter:9187']` — только экспортёр с нужными коллекторами |
+| `$datname` | `['postgres', 'shop', 'template0', 'template1']` |
+| `$relname` | 11 таблиц фикстуры |
+| `pg_stat_user_tables_size_bytes` | 11 серий; `pgbench_accounts` 155 МБ |
+| `pg_statio_user_indexes_*` | 9 серий (9 индексов), метки без `datname` |
+| `pg_stat_statements_*` | 100 серий (экспортёр не ограничивает число запросов, в отличие от `LIMIT 50` в `pgcol_statement`) |
+| Порог autoanalyze | `autovacuum_analyze_threshold = 50`, `scale_factor = 0.1` — полка на панели считается из них |

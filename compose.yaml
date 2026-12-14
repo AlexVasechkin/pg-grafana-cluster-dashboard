@@ -31,6 +31,25 @@ x-cluster-exporter: &cluster-exporter
     - patroni-net
   restart: unless-stopped
 
+# Экспортёры ролей и пользователей (user-queries.yaml, дашборд «Пользователи»).
+# Отдельно от кластерных: схемы читаются из каждой БД (--auto-discover-databases),
+# а запросы по ролям помечены master: true и идут только в БД из DSN.
+x-users-exporter: &users-exporter
+  image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+  command:
+    - --auto-discover-databases
+  volumes:
+    - ./postgres_exporter/user-queries.yaml:/etc/pg_exporter/user-queries.yaml:ro
+  networks:
+    - default
+    - patroni-net
+  restart: unless-stopped
+
+x-users-exporter-env: &users-exporter-env
+  PG_EXPORTER_EXTEND_QUERY_PATH: /etc/pg_exporter/user-queries.yaml
+  PG_EXPORTER_DISABLE_DEFAULT_METRICS: "true"
+  PG_EXPORTER_DISABLE_SETTINGS_METRICS: "true"
+
 services:
   pgmon:
     image: postgres:16
@@ -52,11 +71,21 @@ services:
 
   postgres-exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    # Дефолтные коллекторы ВКЛЮЧЕНЫ: дашборд «Обслуживание» переведён на штатные
+    # метрики pg_* со штатными метками (datname/schemaname/relname/indexrelname),
+    # кастомные pgcol_* продолжают собираться параллельно.
+    command:
+      - --collector.stat_statements
+      - --collector.stat_user_tables
+      - --collector.statio_user_tables
+      - --collector.statio_user_indexes
+      - --collector.stat_activity_autovacuum
+      - --collector.long_running_transactions
     environment:
       DATA_SOURCE_NAME: "postgresql://postgres:postgres@pgmon:5432/shop?sslmode=disable"
       PG_EXPORTER_EXTEND_QUERY_PATH: /etc/pg_exporter/queries.yaml
-      PG_EXPORTER_DISABLE_DEFAULT_METRICS: "true"
-      PG_EXPORTER_DISABLE_SETTINGS_METRICS: "true"
+      PG_EXPORTER_DISABLE_DEFAULT_METRICS: "false"
+      PG_EXPORTER_DISABLE_SETTINGS_METRICS: "false"
     volumes:
       - ./postgres_exporter/queries.yaml:/etc/pg_exporter/queries.yaml:ro
     depends_on:
@@ -100,6 +129,31 @@ services:
       PG_EXPORTER_DISABLE_DEFAULT_METRICS: "true"
       PG_EXPORTER_DISABLE_SETTINGS_METRICS: "true"
 
+  # --- экспортёры ролей и пользователей (namespace pgcls_role*, pgcls_schema*) --
+  pg1-users-exporter:
+    <<: *users-exporter
+    environment:
+      <<: *users-exporter-env
+      DATA_SOURCE_NAME: "postgresql://${PG_MON_USER:-postgres}:${PG_MON_PASSWORD:-postgres_pass}@pg1:5432/postgres?sslmode=disable"
+
+  pg2-users-exporter:
+    <<: *users-exporter
+    environment:
+      <<: *users-exporter-env
+      DATA_SOURCE_NAME: "postgresql://${PG_MON_USER:-postgres}:${PG_MON_PASSWORD:-postgres_pass}@pg2:5432/postgres?sslmode=disable"
+
+  pg3-users-exporter:
+    <<: *users-exporter
+    environment:
+      <<: *users-exporter-env
+      DATA_SOURCE_NAME: "postgresql://${PG_MON_USER:-postgres}:${PG_MON_PASSWORD:-postgres_pass}@pg3:5432/postgres?sslmode=disable"
+
+  subscriber-users-exporter:
+    <<: *users-exporter
+    environment:
+      <<: *users-exporter-env
+      DATA_SOURCE_NAME: "postgresql://${PG_SUB_USER:-postgres}:${PG_SUB_PASSWORD:-postgres_pass}@subscriber:5432/postgres?sslmode=disable"
+
   victoriametrics:
     image: victoriametrics/victoria-metrics:v1.103.0
     command:
@@ -120,6 +174,10 @@ services:
       - pg2-exporter
       - pg3-exporter
       - subscriber-exporter
+      - pg1-users-exporter
+      - pg2-users-exporter
+      - pg3-users-exporter
+      - subscriber-users-exporter
 
   grafana:
     image: grafana/grafana:11.1.0

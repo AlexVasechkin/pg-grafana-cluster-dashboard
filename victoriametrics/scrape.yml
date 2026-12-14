@@ -43,8 +43,8 @@ scrape_configs:
 
   # ---------------------------------------------------------------
   # 2a. Роли и пользователи (user-queries.yaml): pgcls_role*, pgcls_schema*.
-  #     Метки те же, что у job postgres: дашборд «Пользователи» берёт строки
-  #     лидера через and on(pg_cluster, node) (pgcls_node_is_primary == 1).
+  #     Метки те же, что у job postgres. Дашборд «Пользователи» от роли узла
+  #     не зависит: дубли по узлам схлопывает max by (rolname, ...).
   # ---------------------------------------------------------------
   - job_name: postgres-users
     static_configs:

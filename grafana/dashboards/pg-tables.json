@@ -1,22 +1,26 @@
 {
-  "annotations": {
-    "list": []
-  },
-  "editable": true,
-  "graphTooltip": 1,
-  "refresh": "30s",
-  "schemaVersion": 39,
+  "uid": "pg-tables",
+  "title": "PostgreSQL — таблицы и сущности",
+  "description": "Обслуживание БД на штатных метриках postgres_exporter (pg_*): таблицы, вакуум/анализ, индексный IO, запросы. Заголовок каждой панели начинается с [Mnn] — требования из таблицы метрик; [доп] — вспомогательная панель.",
   "tags": [
     "postgresql",
-    "tables"
+    "maintenance",
+    "postgres_exporter"
   ],
+  "timezone": "browser",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
   "time": {
     "from": "now-6h",
     "to": "now"
   },
-  "timezone": "",
-  "title": "PostgreSQL — таблицы и сущности",
-  "uid": "pg-tables",
+  "timepicker": {},
+  "graphTooltip": 1,
+  "annotations": {
+    "list": []
+  },
   "templating": {
     "list": [
       {
@@ -30,60 +34,86 @@
         "multi": false,
         "includeAll": false,
         "skipUrlSync": false,
-        "description": "Любой Prometheus-совместимый источник. Все панели и переменные ходят через ${ds}, uid нигде не прошит.",
+        "options": [],
+        "description": "Любой Prometheus-совместимый источник; uid в JSON не прошит",
         "current": {
           "selected": false,
           "text": "VictoriaMetrics",
           "value": "victoriametrics"
-        },
-        "options": []
+        }
       },
       {
-        "name": "pg_cluster",
-        "label": "Кластер",
+        "name": "instance",
+        "label": "Экспортёр",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${ds}"
         },
-        "query": "label_values(pgcol_db_size_bytes, pg_cluster)",
-        "refresh": 1,
-        "includeAll": false,
+        "definition": "label_values(pg_stat_user_tables_size_bytes, instance)",
+        "query": "label_values(pg_stat_user_tables_size_bytes, instance)",
+        "refresh": 2,
+        "sort": 1,
         "multi": false,
-        "sort": 1
+        "includeAll": false,
+        "hide": 0,
+        "current": {},
+        "options": []
       },
       {
-        "name": "db_name",
+        "name": "datname",
         "label": "База",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${ds}"
         },
-        "query": "label_values(pgcol_db_size_bytes{pg_cluster=\"$pg_cluster\"}, db_name)",
+        "definition": "label_values(pg_database_size_bytes{instance=\"$instance\"}, datname)",
+        "query": "label_values(pg_database_size_bytes{instance=\"$instance\"}, datname)",
         "refresh": 2,
-        "includeAll": false,
+        "sort": 1,
         "multi": false,
-        "sort": 1
+        "includeAll": false,
+        "hide": 0,
+        "current": {},
+        "options": []
       },
       {
-        "name": "table",
+        "name": "schemaname",
+        "label": "Схема",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${ds}"
+        },
+        "definition": "label_values(pg_stat_user_tables_size_bytes{instance=\"$instance\", datname=\"$datname\"}, schemaname)",
+        "query": "label_values(pg_stat_user_tables_size_bytes{instance=\"$instance\", datname=\"$datname\"}, schemaname)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "hide": 0,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "relname",
         "label": "Таблица",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${ds}"
         },
-        "query": "label_values(pgcol_table_total_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}, table)",
+        "definition": "label_values(pg_stat_user_tables_size_bytes{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"}, relname)",
+        "query": "label_values(pg_stat_user_tables_size_bytes{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"}, relname)",
         "refresh": 2,
-        "includeAll": true,
-        "allValue": ".*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
+        "sort": 1,
         "multi": false,
-        "sort": 1
+        "includeAll": false,
+        "hide": 0,
+        "current": {},
+        "options": []
       }
     ]
   },
@@ -91,410 +121,56 @@
     {
       "type": "row",
       "id": 1,
-      "title": "Обзор БД — $pg_cluster / $db_name  ·  M21, M28, M36, M40",
+      "title": "0. Обзор БД $datname на $instance  ·  M21, M28, M29, M40",
+      "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 0
-      }
+      },
+      "panels": []
     },
     {
       "type": "stat",
       "id": 2,
       "title": "[M40] Размер БД",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg_database_size_bytes — единственная штатная метрика размера на уровне БД [M40]",
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 3,
         "x": 0,
         "y": 1
       },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      },
       "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "pgcol_db_size_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}",
-          "refId": "A"
+          "expr": "pg_database_size_bytes{instance=\"$instance\", datname=\"$datname\"}",
+          "refId": "A",
+          "legendFormat": ""
         }
-      ]
-    },
-    {
-      "type": "stat",
-      "id": 3,
-      "title": "[доп] Соединения",
-      "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 6,
-        "y": 1
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
+      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_db_numbackends{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "id": 4,
-      "title": "[доп] Cache hit ratio",
-      "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 12,
-        "y": 1
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "max": 100,
+          "unit": "bytes",
+          "decimals": null,
+          "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "text",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 90
-              },
-              {
-                "color": "green",
-                "value": 99
               }
             ]
           }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_db_cache_hit_ratio{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "id": 5,
-      "title": "[доп] Deadlocks/s",
-      "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 18,
-        "y": 1
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_db_deadlocks{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}[5m])",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "table",
-      "id": 22,
-      "title": "[M36] Топ самых больших таблиц: вакуум / анализ",
-      "gridPos": {
-        "h": 12,
-        "w": 24,
-        "x": 0,
-        "y": 50
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "sum by (table) (topk(20, pgcol_table_total_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}))",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "1000 * sum by (table) (pgcol_table_last_autovacuum_ts{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
-          "format": "table",
-          "instant": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "1000 * sum by (table) (pgcol_table_last_vacuum_ts{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
-          "format": "table",
-          "instant": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "1000 * sum by (table) (pgcol_table_last_autoanalyze_ts{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
-          "format": "table",
-          "instant": true,
-          "refId": "D"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "1000 * sum by (table) (pgcol_table_last_analyze_ts{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
-          "format": "table",
-          "instant": true,
-          "refId": "E"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "table",
-            "mode": "inner"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true,
-              "Time 1": true,
-              "Time 2": true,
-              "Time 3": true,
-              "Time 4": true,
-              "Time 5": true
-            },
-            "renameByName": {
-              "table": "Таблица",
-              "Value #A": "Размер",
-              "Value #B": "last autovacuum",
-              "Value #C": "last vacuum",
-              "Value #D": "last autoanalyze",
-              "Value #E": "last analyze"
-            },
-            "indexByName": {
-              "table": 0,
-              "Value #A": 1,
-              "Value #B": 2,
-              "Value #C": 3,
-              "Value #D": 4,
-              "Value #E": 5
-            }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Размер"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "bytes"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "last autovacuum"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dateTimeAsIso"
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "0": {
-                        "text": "никогда",
-                        "index": 0
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "last vacuum"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dateTimeAsIso"
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "0": {
-                        "text": "никогда",
-                        "index": 0
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "last autoanalyze"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dateTimeAsIso"
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "0": {
-                        "text": "никогда",
-                        "index": 0
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "last analyze"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dateTimeAsIso"
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "0": {
-                        "text": "никогда",
-                        "index": 0
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "sortBy": [
-          {
-            "displayName": "Размер",
-            "desc": true
-          }
-        ],
-        "cellHeight": "sm"
-      }
-    },
-    {
-      "type": "piechart",
-      "id": 24,
-      "title": "[M40] Размер таблиц (родительские, без партиций)",
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 17
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
         },
         "overrides": []
       },
@@ -506,86 +182,933 @@
           "fields": "",
           "values": false
         },
-        "pieType": "pie",
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "values": [
-            "value",
-            "percent"
-          ]
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "(pgcol_table_total_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", is_partition=\"false\"} > 0) or label_replace(sum by (schema, parent) (pgcol_partition_size_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}), \"table\", \"$1\", \"parent\", \"(.+)\")",
-          "legendFormat": "{{schema}}.{{table}}",
-          "instant": true,
-          "refId": "A"
-        }
-      ]
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
     },
     {
-      "type": "table",
-      "id": 23,
-      "title": "[M40] Партиции и их размер",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 34
-      },
+      "type": "stat",
+      "id": 3,
+      "title": "[доп] Соединений к БД",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
       },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 1
+      },
       "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "sum by (schema, parent, partition, bounds) (pgcol_partition_size_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", parent=~\"^$table$\"})",
+          "expr": "pg_stat_database_numbackends{instance=\"$instance\", datname=\"$datname\"}",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 4,
+      "title": "[доп] Cache hit, %",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Считается по скорости, а не по накопленным счётчикам: иначе показывает среднее за всю жизнь статистики",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "100 * rate(pg_stat_database_blks_hit{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]) / clamp_min(rate(pg_stat_database_blks_hit{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]) + rate(pg_stat_database_blks_read{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]), 0.001)",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 90
+              },
+              {
+                "color": "green",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 5,
+      "title": "[доп] Deadlock'ов за сутки",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "increase(pg_stat_database_deadlocks{instance=\"$instance\", datname=\"$datname\"}[24h])",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 6,
+      "title": "[M29] Долгих транзакций",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Коллектор long_running_transactions; порог «долгой» задан внутри экспортёра [M29]",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "pg_long_running_transactions{instance=\"$instance\"}",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 7,
+      "title": "[M29] Возраст старейшей транзакции",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Без условия > 0 метрика при отсутствии долгих транзакций даёт возраст от epoch [M29]",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "(time() - pg_long_running_transactions_oldest_timestamp_seconds{instance=\"$instance\"}) and (pg_long_running_transactions{instance=\"$instance\"} > 0)",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 3600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 8,
+      "title": "[доп] Блокировок (всех режимов)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "⚠️ Штатный коллектор locks НЕ разделяет granted/waiting — очередь блокировок из него не видна",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(pg_locks_count{instance=\"$instance\", datname=\"$datname\"})",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 9,
+      "title": "[доп] Активных бэкендов",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(pg_stat_activity_count{instance=\"$instance\", datname=\"$datname\", state=\"active\"})",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 10,
+      "title": "[M28] TPS с разбивкой по результату",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg_stat_database_xact_* — штатные счётчики транзакций [M28]",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_database_xact_commit{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])",
+          "refId": "A",
+          "legendFormat": "commit/с"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_database_xact_rollback{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])",
+          "refId": "B",
+          "legendFormat": "rollback/с"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 11,
+      "title": "[M28] Rollback ratio, %",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Всплеск = ошибки приложения [M28]",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "100 * rate(pg_stat_database_xact_rollback{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]) / clamp_min(rate(pg_stat_database_xact_commit{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]) + rate(pg_stat_database_xact_rollback{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]), 0.0001)",
+          "refId": "A",
+          "legendFormat": "откатов, %"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 12,
+      "title": "[M21] Temp-файлы: спиллы на диск",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Не хватает work_mem — планы деградируют [M21]",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_database_temp_bytes{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])",
+          "refId": "A",
+          "legendFormat": "байт/с"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_database_temp_files{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])",
+          "refId": "B",
+          "legendFormat": "файлов/с"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 13,
+      "title": "[доп] Сессии по состояниям",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg_stat_activity_count{state}: растущий idle in transaction держит xmin",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (state) (pg_stat_activity_count{instance=\"$instance\", datname=\"$datname\"})",
+          "refId": "A",
+          "legendFormat": "{{state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 14,
+      "title": "[доп] Блокировки по режимам",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Разрез по mode есть, разделения granted/waiting в штатном коллекторе нет — всплеск AccessExclusiveLock означает DDL или VACUUM FULL",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (mode) (pg_locks_count{instance=\"$instance\", datname=\"$datname\"})",
+          "refId": "A",
+          "legendFormat": "{{mode}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 15,
+      "title": "[доп] Блочный ввод-вывод БД",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Абсолютные скорости рядом с cache hit: 99 % при 100k блоков/с — это уже нагрузка на диск",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_database_blks_read{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])",
+          "refId": "A",
+          "legendFormat": "блоков с диска/с"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_database_blks_hit{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])",
+          "refId": "B",
+          "legendFormat": "блоков из кэша/с"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 16,
+      "title": "1. Таблицы — обзор ($datname, схемы: $schemaname)  ·  M36, M40",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 19
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 17,
+      "title": "[M36 M40] Топ таблиц: размер, вакуум, анализ",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Штатные метрики дают и размер (pg_stat_user_tables_size_bytes), и возраст обслуживания, и n_mod_since_analyze — последнего в кастомном наборе не было [M40 M36]",
+      "gridPos": {
+        "h": 9,
+        "w": 14,
+        "x": 0,
+        "y": 20
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname) (topk(20, pg_stat_user_tables_size_bytes{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"}))",
+          "refId": "A",
           "format": "table",
-          "instant": true,
-          "refId": "A"
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname) (pg_stat_user_tables_n_live_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"})",
+          "refId": "B",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname) (pg_stat_user_tables_n_dead_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"})",
+          "refId": "C",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname) (pg_stat_user_tables_n_mod_since_analyze{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"})",
+          "refId": "D",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "1000 * sum by (relname) (pg_stat_user_tables_last_autovacuum{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"})",
+          "refId": "E",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "1000 * sum by (relname) (pg_stat_user_tables_last_autoanalyze{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"})",
+          "refId": "F",
+          "format": "table",
+          "instant": true
         }
       ],
       "transformations": [
         {
+          "id": "joinByField",
+          "options": {
+            "byField": "relname",
+            "mode": "outer"
+          }
+        },
+        {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true
-            },
             "renameByName": {
-              "schema": "Схема",
-              "parent": "Родительская таблица",
-              "partition": "Партиция",
-              "bounds": "Границы",
-              "Value": "Размер"
+              "relname": "Таблица",
+              "Value #A": "Размер",
+              "Value #B": "Живых строк",
+              "Value #C": "Мёртвых строк",
+              "Value #D": "Изменено с анализа",
+              "Value #E": "Посл. autovacuum",
+              "Value #F": "Посл. autoanalyze"
             },
-            "indexByName": {
-              "schema": 0,
-              "parent": 1,
-              "partition": 2,
-              "bounds": 3,
-              "Value": 4
-            }
+            "excludeByName": {
+              "Time": true,
+              "job": true,
+              "instance": true,
+              "ha": true,
+              "pg_cluster": true,
+              "node": true,
+              "server": true,
+              "datid": true,
+              "datname": true,
+              "__name__": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "Time 4": true,
+              "Time 5": true,
+              "Time 6": true,
+              "Time 7": true,
+              "Time 8": true
+            },
+            "indexByName": {}
           }
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
         "overrides": [
           {
             "matcher": {
@@ -598,525 +1121,120 @@
                 "value": "bytes"
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Посл. autovacuum"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "никогда",
+                        "color": "red",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Посл. autoanalyze"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "никогда",
+                        "color": "red",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Мёртвых строк"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 100000
+                    }
+                  ]
+                }
+              }
+            ]
           }
         ]
       },
       "options": {
         "showHeader": true,
-        "sortBy": [
-          {
-            "displayName": "Размер",
-            "desc": true
-          }
-        ]
-      }
-    },
-    {
-      "type": "timeseries",
-      "id": 6,
-      "title": "[M28] Транзакции (commit / rollback), /s",
-      "gridPos": {
-        "h": 7,
-        "w": 12,
-        "x": 0,
-        "y": 42
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_db_xact_commit{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}[5m])",
-          "legendFormat": "commit",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_db_xact_rollback{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}[5m])",
-          "legendFormat": "rollback",
-          "refId": "B"
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
         }
-      ]
-    },
-    {
-      "type": "timeseries",
-      "id": 7,
-      "title": "[M21] Temp files, байт/с",
-      "gridPos": {
-        "h": 7,
-        "w": 12,
-        "x": 12,
-        "y": 42
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_db_temp_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}[5m])",
-          "legendFormat": "temp bytes",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "row",
-      "id": 8,
-      "title": "Таблицы (обзор)",
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 49
       }
     },
     {
       "type": "bargauge",
-      "id": 10,
-      "title": "[доп] Топ по dead-ratio, %",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 9
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 10
-              },
-              {
-                "color": "red",
-                "value": 20
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "gradient"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "topk(20, pgcol_table_dead_ratio{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
-          "legendFormat": "{{table}}",
-          "instant": true,
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "bargauge",
-      "id": 11,
-      "title": "[доп] Топ по bloat-ratio, %",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 9
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 20
-              },
-              {
-                "color": "red",
-                "value": 40
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "gradient"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "topk(20, pgcol_table_bloat_ratio{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})",
-          "legendFormat": "{{table}}",
-          "instant": true,
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "row",
-      "id": 12,
-      "title": "Таблица $table  ·  M36, M40",
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 62
-      }
-    },
-    {
-      "type": "timeseries",
-      "id": 13,
-      "title": "[M40] Размеры ($table)",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 26
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_table_total_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "legendFormat": "total",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_table_heap_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "legendFormat": "heap",
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_table_index_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "legendFormat": "index",
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_table_toast_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "legendFormat": "toast",
-          "refId": "D"
-        }
-      ]
-    },
-    {
-      "type": "timeseries",
-      "id": 14,
-      "title": "[доп] Живые / мёртвые строки ($table)",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 26
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_table_n_live_tup{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "legendFormat": "live",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "pgcol_table_n_dead_tup{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "legendFormat": "dead",
-          "refId": "B"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "id": 15,
-      "title": "[доп] С последнего autovacuum ($table)",
-      "gridPos": {
-        "h": 4,
-        "w": 8,
-        "x": 0,
-        "y": 5
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "time() - pgcol_table_last_autovacuum_ts{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "id": 16,
-      "title": "[M36] С последнего autoanalyze ($table)",
-      "gridPos": {
-        "h": 4,
-        "w": 8,
-        "x": 8,
-        "y": 5
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "time() - pgcol_table_last_autoanalyze_ts{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "timeseries",
-      "id": 17,
-      "title": "[доп] Seq scan vs Index scan, /s ($table)",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 63
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_table_seq_scan{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}[5m])",
-          "legendFormat": "seq scan",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_table_idx_scan{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}[5m])",
-          "legendFormat": "idx scan",
-          "refId": "B"
-        }
-      ]
-    },
-    {
-      "type": "timeseries",
       "id": 18,
-      "title": "[доп] Tuple-операции, /s ($table)",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 63
-      },
+      "title": "[доп] Топ по доле мёртвых строк, %",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_table_n_tup_ins{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}[5m])",
-          "legendFormat": "insert",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_table_n_tup_upd{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}[5m])",
-          "legendFormat": "update",
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_table_n_tup_del{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}[5m])",
-          "legendFormat": "delete",
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_table_n_tup_hot_upd{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}[5m])",
-          "legendFormat": "hot update",
-          "refId": "D"
-        }
-      ]
-    },
-    {
-      "type": "row",
-      "id": 19,
-      "title": "Индексы  ·  M33, M36",
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 71
-      }
-    },
-    {
-      "type": "barchart",
-      "id": 20,
-      "title": "[M33] Топ индексов по размеру",
+      "description": "Кандидаты на разбор вакуума. Штатных метрик bloat нет — это ближайший доступный признак",
       "gridPos": {
         "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 17
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "horizontal",
-        "xField": "Индекс",
-        "showValue": "auto",
-        "stacking": "none",
-        "legend": {
-          "showLegend": false
-        }
+        "w": 10,
+        "x": 14,
+        "y": 20
       },
       "targets": [
         {
@@ -1124,100 +1242,183 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "sum by (index) (topk(20, pgcol_index_size_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}))",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
+          "expr": "topk(15, 100 * pg_stat_user_tables_n_dead_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"} / clamp_min(pg_stat_user_tables_n_live_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"}, 1))",
+          "refId": "A",
+          "legendFormat": "{{relname}}"
         }
       ],
-      "transformations": [
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "bargauge",
+      "id": 19,
+      "title": "[M36] Изменено с последнего анализа, % строк",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Прямой признак устаревшей статистики: именно это сравнивает autoanalyze со своим порогом (scale_factor × строк + threshold) [M36]",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 29
+      },
+      "targets": [
         {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "renameByName": {
-              "index": "Индекс",
-              "Value": "Размер"
-            },
-            "indexByName": {
-              "index": 0,
-              "Value": 1
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk(15, 100 * pg_stat_user_tables_n_mod_since_analyze{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"} / clamp_min(pg_stat_user_tables_n_live_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"}, 1))",
+          "refId": "A",
+          "legendFormat": "{{relname}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 20,
+      "title": "[M40] Размер таблиц (топ-10)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg_total_relation_size: heap + индексы + toast [M40]",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 29
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk(10, pg_stat_user_tables_size_bytes{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"})",
+          "refId": "A",
+          "legendFormat": "{{schemaname}}.{{relname}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
             }
           }
         },
-        {
-          "id": "sortBy",
-          "options": {
-            "fields": {},
-            "sort": [
-              {
-                "field": "Размер",
-                "desc": true
-              }
-            ]
-          }
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
         },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 10
-          }
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
-      ]
+      }
     },
     {
       "type": "timeseries",
       "id": 21,
-      "title": "[M33] Сканы индексов, /s ($table)",
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 72
-      },
+      "title": "[доп] Seq scan /с (топ-10)",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "rate(pgcol_index_idx_scan{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}[5m])",
-          "legendFormat": "{{index}}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "id": 25,
-      "title": "[M36] С последнего analyze ($table)",
+      "description": "Большая таблица с постоянными seq scan — кандидат на индекс",
       "gridPos": {
-        "h": 4,
+        "h": 7,
         "w": 8,
         "x": 16,
-        "y": 5
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
+        "y": 29
       },
       "targets": [
         {
@@ -1225,35 +1426,352 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "time() - pgcol_table_last_analyze_ts{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=\"$table\"}",
-          "refId": "A"
+          "expr": "topk(10, rate(pg_stat_user_tables_seq_scan{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{schemaname}}.{{relname}}"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
     },
     {
       "type": "row",
-      "id": 26,
-      "title": "Запросы (pg_stat_statements)  ·  M21, M27, M32, M34",
+      "id": 22,
+      "title": "2. Таблица $relname  ·  M36, M40",
+      "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 81
+        "y": 36
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 23,
+      "title": "[M40] Размер ($relname)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "[M40]",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 37
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "pg_stat_user_tables_size_bytes{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}",
+          "refId": "A",
+          "legendFormat": "размер"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
-      "type": "table",
+      "type": "timeseries",
+      "id": 24,
+      "title": "[доп] Строки: живые и мёртвые ($relname)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Разрыв между ними растёт — вакуум не успевает",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 37
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "pg_stat_user_tables_n_live_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}",
+          "refId": "A",
+          "legendFormat": "живые"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "pg_stat_user_tables_n_dead_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}",
+          "refId": "B",
+          "legendFormat": "мёртвые"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 25,
+      "title": "[M36] Изменено с анализа против порога autoanalyze ($relname)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Полка = autovacuum_analyze_threshold + autovacuum_analyze_scale_factor × живых строк (берётся из pg_settings_*). Пересечение = autoanalyze должен сработать; если не срабатывает — смотреть per-table storage parameters и загрузку воркеров [M36]",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 37
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "pg_stat_user_tables_n_mod_since_analyze{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}",
+          "refId": "A",
+          "legendFormat": "изменено строк"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "scalar(pg_settings_autovacuum_analyze_threshold{instance=\"$instance\"}) + scalar(pg_settings_autovacuum_analyze_scale_factor{instance=\"$instance\"}) * pg_stat_user_tables_n_live_tup{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}",
+          "refId": "B",
+          "legendFormat": "порог autoanalyze (полка)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "порог autoanalyze (полка)"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "id": 26,
+      "title": "[M36] С последнего autoanalyze",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Условие > 0 обязательно: у таблицы, которую не анализировали ни разу, метрика равна 0 [M36]",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 44
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "(time() - pg_stat_user_tables_last_autoanalyze{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}) and (pg_stat_user_tables_last_autoanalyze{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"} > 0)",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 86400
+              },
+              {
+                "color": "red",
+                "value": 604800
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
       "id": 27,
-      "title": "[M27 M32] Топ запросов по времени выполнения",
-      "gridPos": {
-        "h": 10,
-        "w": 12,
-        "x": 0,
-        "y": 82
-      },
+      "title": "[доп] С последнего autovacuum",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 44
       },
       "targets": [
         {
@@ -1261,128 +1779,63 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
+          "expr": "(time() - pg_stat_user_tables_last_autovacuum{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}) and (pg_stat_user_tables_last_autovacuum{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"} > 0)",
           "refId": "A",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (topk(10, pgcol_statement_total_time_ms{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}))"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "B",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "C",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_total_time_ms{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}) / sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "query",
-            "mode": "inner"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true,
-              "Time 1": true,
-              "Time 2": true
-            },
-            "renameByName": {
-              "query": "Запрос",
-              "Value #A": "Время, мс",
-              "Value #B": "Вызовы",
-              "Value #C": "Ср. на вызов"
-            },
-            "indexByName": {
-              "query": 0,
-              "Value #A": 1,
-              "Value #C": 2,
-              "Value #B": 3
-            }
-          }
+          "legendFormat": ""
         }
       ],
       "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Время, мс"
-            },
-            "properties": [
+        "defaults": {
+          "unit": "s",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
               {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Ср. на вызов"
-            },
-            "properties": [
+                "color": "green",
+                "value": null
+              },
               {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Вызовы"
-            },
-            "properties": [
+                "color": "orange",
+                "value": 86400
+              },
               {
-                "id": "unit",
-                "value": "short"
+                "color": "red",
+                "value": 604800
               }
             ]
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Время, мс",
-            "desc": true
-          }
-        ]
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
       }
     },
     {
-      "type": "table",
+      "type": "stat",
       "id": 28,
-      "title": "[M27] Топ запросов по ОЗУ (shared-буферы)",
-      "gridPos": {
-        "h": 10,
-        "w": 12,
-        "x": 12,
-        "y": 82
-      },
+      "title": "[доп] Вакуумов всего",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 44
       },
       "targets": [
         {
@@ -1390,128 +1843,55 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
+          "expr": "pg_stat_user_tables_autovacuum_count{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"} + pg_stat_user_tables_vacuum_count{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}",
           "refId": "A",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (topk(10, pgcol_statement_mem_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}))"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "B",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "C",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_mem_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}) / sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "query",
-            "mode": "inner"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true,
-              "Time 1": true,
-              "Time 2": true
-            },
-            "renameByName": {
-              "query": "Запрос",
-              "Value #A": "Буферы (ОЗУ)",
-              "Value #B": "Вызовы",
-              "Value #C": "Ср. на вызов"
-            },
-            "indexByName": {
-              "query": 0,
-              "Value #A": 1,
-              "Value #C": 2,
-              "Value #B": 3
-            }
-          }
+          "legendFormat": ""
         }
       ],
       "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Буферы (ОЗУ)"
-            },
-            "properties": [
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
               {
-                "id": "unit",
-                "value": "bytes"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Ср. на вызов"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "bytes"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Вызовы"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "short"
+                "color": "text",
+                "value": null
               }
             ]
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Буферы (ОЗУ)",
-            "desc": true
-          }
-        ]
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
       }
     },
     {
-      "type": "table",
+      "type": "stat",
       "id": 29,
-      "title": "[M27] Топ запросов по CPU",
-      "gridPos": {
-        "h": 10,
-        "w": 12,
-        "x": 0,
-        "y": 92
-      },
+      "title": "[доп] Анализов всего",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 44
       },
       "targets": [
         {
@@ -1519,128 +1899,55 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
+          "expr": "pg_stat_user_tables_autoanalyze_count{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"} + pg_stat_user_tables_analyze_count{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}",
           "refId": "A",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (topk(10, pgcol_statement_cpu_time_ms{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}))"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "B",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "C",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_cpu_time_ms{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}) / sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "query",
-            "mode": "inner"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true,
-              "Time 1": true,
-              "Time 2": true
-            },
-            "renameByName": {
-              "query": "Запрос",
-              "Value #A": "CPU, мс",
-              "Value #B": "Вызовы",
-              "Value #C": "Ср. на вызов"
-            },
-            "indexByName": {
-              "query": 0,
-              "Value #A": 1,
-              "Value #C": 2,
-              "Value #B": 3
-            }
-          }
+          "legendFormat": ""
         }
       ],
       "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "CPU, мс"
-            },
-            "properties": [
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
               {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Ср. на вызов"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Вызовы"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "short"
+                "color": "text",
+                "value": null
               }
             ]
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "CPU, мс",
-            "desc": true
-          }
-        ]
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
       }
     },
     {
-      "type": "table",
+      "type": "stat",
       "id": 30,
-      "title": "[M21 M27] Топ запросов в temp",
-      "gridPos": {
-        "h": 10,
-        "w": 12,
-        "x": 12,
-        "y": 92
-      },
+      "title": "[доп] HOT-обновлений, %",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
+      },
+      "description": "Низкий HOT при активных UPDATE = правятся индексируемые колонки, каждый UPDATE тянет запись в индексы",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 44
       },
       "targets": [
         {
@@ -1648,194 +1955,908 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
+          "expr": "100 * rate(pg_stat_user_tables_n_tup_hot_upd{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval]) / clamp_min(rate(pg_stat_user_tables_n_tup_upd{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval]), 0.0001)",
           "refId": "A",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (topk(10, pgcol_statement_temp_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}))"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "B",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "C",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (query) (pgcol_statement_temp_bytes{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"}) / sum by (query) (pgcol_statement_calls{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\"})"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "joinByField",
-          "options": {
-            "byField": "query",
-            "mode": "inner"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true,
-              "Time 1": true,
-              "Time 2": true
-            },
-            "renameByName": {
-              "query": "Запрос",
-              "Value #A": "Temp",
-              "Value #B": "Вызовы",
-              "Value #C": "Ср. на вызов"
-            },
-            "indexByName": {
-              "query": 0,
-              "Value #A": 1,
-              "Value #C": 2,
-              "Value #B": 3
-            }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Temp"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "bytes"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Ср. на вызов"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "bytes"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Вызовы"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "short"
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Temp",
-            "desc": true
-          }
-        ]
-      }
-    },
-    {
-      "type": "barchart",
-      "id": 31,
-      "title": "[M34] Фрагментация индексов, %",
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 72
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "refId": "A",
-          "format": "table",
-          "instant": true,
-          "expr": "sum by (index) (topk(20, pgcol_index_frag_fragmentation{pg_cluster=\"$pg_cluster\", db_name=\"$db_name\", table=~\"^$table$\"}))"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "renameByName": {
-              "index": "Индекс",
-              "Value": "Фрагментация"
-            },
-            "indexByName": {
-              "index": 0,
-              "Value": 1
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "fields": {},
-            "sort": [
-              {
-                "field": "Фрагментация",
-                "desc": true
-              }
-            ]
-          }
-        },
-        {
-          "id": "limit",
-          "options": {
-            "limitField": 10
-          }
+          "legendFormat": ""
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
-          "min": 0,
-          "max": 100
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 80
+              }
+            ]
+          }
         },
         "overrides": []
       },
       "options": {
-        "orientation": "horizontal",
-        "xField": "Индекс",
-        "showValue": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 31,
+      "title": "[доп] Cache hit таблицы, %",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg_statio_user_tables — блочная статистика именно этой таблицы",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 44
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "100 * rate(pg_statio_user_tables_heap_blocks_hit{instance=\"$instance\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval]) / clamp_min(rate(pg_statio_user_tables_heap_blocks_hit{instance=\"$instance\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval]) + rate(pg_statio_user_tables_heap_blocks_read{instance=\"$instance\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval]), 0.001)",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 32,
+      "title": "[доп] Tuple-операции /с ($relname)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Профиль записи: на чём именно работает вакуум",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_n_tup_ins{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "A",
+          "legendFormat": "insert"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_n_tup_upd{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "B",
+          "legendFormat": "update"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_n_tup_del{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "C",
+          "legendFormat": "delete"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_n_tup_hot_upd{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "D",
+          "legendFormat": "HOT update"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
         "legend": {
-          "showLegend": false
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       }
+    },
+    {
+      "type": "timeseries",
+      "id": 33,
+      "title": "[доп] Сканы /с ($relname)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Штатные метрики дают idx_scan на уровне ТАБЛИЦЫ; по отдельным индексам его нет",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 48
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_seq_scan{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "A",
+          "legendFormat": "seq scan"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_idx_scan{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "B",
+          "legendFormat": "index scan"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 34,
+      "title": "[доп] Прочитано строк /с ($relname)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Много строк через seq scan при наличии индексов — проблема плана или статистики",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 48
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_seq_tup_read{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "A",
+          "legendFormat": "через seq scan"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "rate(pg_stat_user_tables_idx_tup_fetch{instance=\"$instance\", datname=\"$datname\", schemaname=~\"$schemaname\", relname=\"$relname\"}[$__rate_interval])",
+          "refId": "B",
+          "legendFormat": "через индекс"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 35,
+      "title": "3. Индексы (блочный ввод-вывод, схемы: $schemaname)  ·  M33",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 55
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 36,
+      "title": "[M33] Активность индексов",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "⚠️ Штатных метрик pg_stat_user_indexes (idx_scan, размер индекса) НЕ существует — есть только блочный ввод-вывод pg_statio_user_indexes. Нулевые «за период» = индекс не читали: это ближайший доступный признак неиспользуемого индекса, но слабее честного idx_scan == 0 [M33]",
+      "gridPos": {
+        "h": 8,
+        "w": 14,
+        "x": 0,
+        "y": 56
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname, indexrelname) (rate(pg_statio_user_indexes_idx_blks_hit_total{instance=\"$instance\", schemaname=~\"$schemaname\"}[$__rate_interval]))",
+          "refId": "A",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname, indexrelname) (rate(pg_statio_user_indexes_idx_blks_read_total{instance=\"$instance\", schemaname=~\"$schemaname\"}[$__rate_interval]))",
+          "refId": "B",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname, indexrelname) (increase(pg_statio_user_indexes_idx_blks_hit_total{instance=\"$instance\", schemaname=~\"$schemaname\"}[$__range]))",
+          "refId": "C",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (relname, indexrelname) (increase(pg_statio_user_indexes_idx_blks_read_total{instance=\"$instance\", schemaname=~\"$schemaname\"}[$__range]))",
+          "refId": "D",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "relname": "Таблица",
+              "indexrelname": "Индекс",
+              "Value #A": "Из кэша, блоков/с",
+              "Value #B": "С диска, блоков/с",
+              "Value #C": "Из кэша за период",
+              "Value #D": "С диска за период"
+            },
+            "excludeByName": {
+              "Time": true,
+              "job": true,
+              "instance": true,
+              "ha": true,
+              "pg_cluster": true,
+              "node": true,
+              "server": true,
+              "datid": true,
+              "datname": true,
+              "__name__": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "Time 4": true,
+              "Time 5": true,
+              "Time 6": true,
+              "Time 7": true,
+              "Time 8": true
+            },
+            "indexByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Из кэша за период"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "text",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 37,
+      "title": "[доп] Ввод-вывод индексов /с (топ-10)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Индекс, который постоянно читается с диска, не влезает в shared_buffers",
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 56
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk(10, rate(pg_statio_user_indexes_idx_blks_read_total{instance=\"$instance\", schemaname=~\"$schemaname\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{relname}}.{{indexrelname}}: с диска"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk(10, rate(pg_statio_user_indexes_idx_blks_hit_total{instance=\"$instance\", schemaname=~\"$schemaname\"}[$__rate_interval]))",
+          "refId": "B",
+          "legendFormat": "{{relname}}.{{indexrelname}}: из кэша"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 38,
+      "title": "4. Запросы — pg_stat_statements ($datname)  ·  M27, M32, M42",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 39,
+      "title": "[M27 M32] Топ запросов по времени",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "⚠️ В штатных метриках НЕТ текста запроса — только queryid (метки datname, user, queryid). Текст достаётся из БД: SELECT query FROM pg_stat_statements WHERE queryid = <id> [M27 M32]",
+      "gridPos": {
+        "h": 9,
+        "w": 14,
+        "x": 0,
+        "y": 65
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (queryid) (topk(15, rate(pg_stat_statements_seconds_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])))",
+          "refId": "A",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (queryid) (rate(pg_stat_statements_calls_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "B",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "1000 * sum by (queryid) (rate(pg_stat_statements_seconds_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])) / clamp_min(sum by (queryid) (rate(pg_stat_statements_calls_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval])), 0.0001)",
+          "refId": "C",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (queryid) (rate(pg_stat_statements_rows_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "D",
+          "format": "table",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum by (queryid) (rate(pg_stat_statements_block_read_seconds_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "E",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "queryid",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "queryid": "queryid",
+              "Value #A": "Время, с/с",
+              "Value #B": "Вызовов/с",
+              "Value #C": "Среднее, мс",
+              "Value #D": "Строк/с",
+              "Value #E": "IO-чтение, с/с"
+            },
+            "excludeByName": {
+              "Time": true,
+              "job": true,
+              "instance": true,
+              "ha": true,
+              "pg_cluster": true,
+              "node": true,
+              "server": true,
+              "datid": true,
+              "datname": true,
+              "__name__": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "Time 4": true,
+              "Time 5": true,
+              "Time 6": true,
+              "Time 7": true,
+              "Time 8": true
+            },
+            "indexByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Среднее, мс"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 40,
+      "title": "[M32] Прирост времени по запросам (топ-10)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Аналог «топ-муверов»: кто именно съедает время сейчас. Сопоставление queryid → текст — см. панель слева [M32]",
+      "gridPos": {
+        "h": 9,
+        "w": 10,
+        "x": 14,
+        "y": 65
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk(10, rate(pg_stat_statements_seconds_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{queryid}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 41,
+      "title": "[доп] IO-время запросов /с",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Требует track_io_timing=on, иначе всегда 0",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 74
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(rate(pg_stat_statements_block_read_seconds_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "чтение"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(rate(pg_stat_statements_block_write_seconds_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "B",
+          "legendFormat": "запись"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 42,
+      "title": "[M42] Вызовы и строки /с",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Сумма вызовов по всем запросам БД — это и есть QPS",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 74
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(rate(pg_stat_statements_calls_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "вызовов/с (QPS)"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(rate(pg_stat_statements_rows_total{instance=\"$instance\", datname=\"$datname\"}[$__rate_interval]))",
+          "refId": "B",
+          "legendFormat": "строк/с"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "text",
+      "id": 43,
+      "title": "Ограничения штатных метрик",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 74
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Дашборд построен **только на штатных метриках** `pg_*` и штатных метках (`datname`, `schemaname`, `relname`, `indexrelname`, `queryid`). Чего в них нет:\n\n- **текста запроса** — только `queryid`;\n- **`pg_stat_user_indexes`** (`idx_scan`, размер индекса) — есть лишь блочный IO `pg_statio_user_indexes`, поэтому «неиспользуемый индекс» определяется приблизительно;\n- **bloat таблиц и фрагментации индексов** — нужен отдельный SQL или `pgstattuple`;\n- **партиций** (родитель, границы) и размеров heap/index/toast по отдельности;\n- **разделения granted/waiting** в `pg_locks_count`.\n\nВсё это есть в дашборде «таблицы и сущности (кастомные `pgcol_*`)», который требует `queries.yaml` на экспортёре.\n\n**Коллекторы**, без которых часть панелей пуста: `stat_user_tables`, `statio_user_tables`, `statio_user_indexes`, `stat_statements`, `long_running_transactions`."
+      }
     }
-  ],
-  "description": "Обслуживание БД: таблицы, индексы, вакуум, запросы (pgcol_*). Заголовок каждой панели начинается с [Mnn] — идентификаторы требований из required_metrics.md, которые панель закрывает; [доп] — вспомогательная панель. Требования уровня кластера — на дашборде «PostgreSQL — состояние кластера»."
+  ]
 }
