@@ -1,0 +1,1790 @@
+{
+  "uid": "pg-incidents",
+  "title": "PostgreSQL — инциденты",
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "editable": true,
+  "tags": [
+    "postgresql",
+    "incidents"
+  ],
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "timepicker": {},
+  "links": [
+    {
+      "title": "Состояние кластера",
+      "type": "link",
+      "icon": "dashboard",
+      "targetBlank": false,
+      "url": "/d/pg-cluster",
+      "keepTime": true,
+      "includeVars": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "type": "datasource",
+        "label": "Источник данных",
+        "query": "prometheus",
+        "refresh": 1,
+        "current": {
+          "text": "VictoriaMetrics",
+          "value": "victoriametrics"
+        }
+      },
+      {
+        "name": "pg_cluster",
+        "type": "query",
+        "label": "Кластер / сервер",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${ds}"
+        },
+        "definition": "label_values(up{job=\"postgres\"}, pg_cluster)",
+        "query": "label_values(up{job=\"postgres\"}, pg_cluster)",
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "node",
+        "label": "Узел",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${ds}"
+        },
+        "definition": "label_values(up{job=\"postgres\", pg_cluster=\"$pg_cluster\"}, node)",
+        "query": "label_values(up{job=\"postgres\", pg_cluster=\"$pg_cluster\"}, node)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "hide": 0,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "show_all",
+        "type": "custom",
+        "label": "Показывать",
+        "query": "Инциденты : 0,Все проверки : 1",
+        "current": {
+          "text": "Инциденты",
+          "value": "0"
+        },
+        "options": [
+          {
+            "text": "Инциденты",
+            "value": "0",
+            "selected": true
+          },
+          {
+            "text": "Все проверки",
+            "value": "1",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 2,
+      "type": "state-timeline",
+      "title": "[M04] Доступность PostgreSQL по узлам",
+      "description": "Цвет полосы показывает результат подключения в каждый момент времени. Пропуски означают отсутствие свежих измерений.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60))) == 1)))) + 1) or (max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60))) == 0)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "spanNulls": false,
+            "fillOpacity": 85
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Сбой сбора",
+                  "color": "orange",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Нет подключения к БД",
+                  "color": "red",
+                  "index": 1
+                },
+                "2": {
+                  "text": "PostgreSQL доступен",
+                  "color": "green",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "[M24] Занято подключений, % от лимита",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60))) == 1))) == 1)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          },
+          "custom": {
+            "axisLabel": "% от max_connections",
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "[M26] Очередь блокировок",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}) < 60))) == 1))) == 1)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "custom": {
+            "axisLabel": "Ожидающие блокировки",
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 1,
+      "type": "table",
+      "title": "[M01–M10, M12–M13, M19, M24, M26, M37–M38, M41] Инциденты · $pg_cluster / $node",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Оценка на конец выбранного периода. Режим «Все проверки» показывает наблюдаемые штатные состояния.",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "I1",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((sum_over_time((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster) (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Недоступен\", \"observation\", \"^0$\"), \"reading\", \"Доступен\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"up = 0\", \"\", \".*\"), \"window\", \"60 с\", \"\", \".*\"), \"sort_key\", \"1 Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((sum_over_time((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) unless on(pg_cluster,node) ((((sum_over_time((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster) (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Недоступен\", \"observation\", \"^0$\"), \"reading\", \"Доступен\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"up = 0\", \"\", \".*\"), \"window\", \"60 с\", \"\", \".*\"), \"sort_key\", \"2 Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * (((max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h]))) unless on(pg_cluster,node) (max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) (((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) unless on(pg_cluster,node) ((((sum_over_time((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster) (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))) or (sum_over_time((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Недоступен\", \"observation\", \"^0$\"), \"reading\", \"Доступен\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 Экспортёр PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I2",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) and on(pg_cluster,node) ((((sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster) (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))) or (((sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster,node) ((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))) == 1)))))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Нет подключения\", \"observation\", \"^0$\"), \"reading\", \"Есть подключение\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M04] PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"pg_up = 0\", \"\", \".*\"), \"window\", \"60 с\", \"\", \".*\"), \"sort_key\", \"1 [M04] PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) and on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) unless on(pg_cluster,node) ((((sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster) (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))) or (((sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster,node) ((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))) == 1)))))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Нет подключения\", \"observation\", \"^0$\"), \"reading\", \"Есть подключение\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"[M04] PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"pg_up = 0\", \"\", \".*\"), \"window\", \"60 с\", \"\", \".*\"), \"sort_key\", \"2 [M04] PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * ((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)) unless on(pg_cluster,node) (((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M04] PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M04] PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) (((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) unless on(pg_cluster,node) ((((sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster) (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))) or (((sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)) and on(pg_cluster,node) ((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))) == 1))) or (sum_over_time((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Нет подключения\", \"observation\", \"^0$\"), \"reading\", \"Есть подключение\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M04] PostgreSQL недоступен\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M04] PostgreSQL недоступен\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I3",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) ((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) and on(pg_cluster) ((sum_over_time((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) >= bool 2) * 4 - 3)[30s:15s]) >= 2)))) / 1), 0.1)), \"reading\", \"$1 primary\", \"observation\", \"(.+)\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M01] Число SQL-primary\", \"\", \".*\"), \"threshold\", \"≥ 2 primary\", \"\", \".*\"), \"window\", \"2 сбора\", \"\", \".*\"), \"sort_key\", \"1 [M01] Число SQL-primary\", \"\", \".*\"), \"detail\", \"17\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) ((((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) and on(pg_cluster) ((sum_over_time((((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) == on(pg_cluster) (count by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))))))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) unless on(pg_cluster) ((sum_over_time((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) >= bool 2) * 4 - 3)[30s:15s]) >= 2)))) / 1), 0.1)), \"reading\", \"$1 primary\", \"observation\", \"(.+)\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M01] Число SQL-primary\", \"\", \".*\"), \"threshold\", \"0 primary\", \"\", \".*\"), \"window\", \"60 с\", \"\", \".*\"), \"sort_key\", \"1 [M01] Число SQL-primary\", \"\", \".*\"), \"detail\", \"17\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) > 0) or ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) == on(pg_cluster) (count by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))))))))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M01] Число SQL-primary\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M01] Число SQL-primary\", \"\", \".*\"), \"detail\", \"17\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) (((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) unless on(pg_cluster) ((sum_over_time((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) >= bool 2) * 4 - 3)[30s:15s]) >= 2) or (sum_over_time((((((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) == on(pg_cluster) (count by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))))))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) and on() (vector(${show_all:raw}) == 1)) / 1), 0.1)), \"reading\", \"$1 primary\", \"observation\", \"(.+)\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M01] Число SQL-primary\", \"\", \".*\"), \"threshold\", \"1 primary\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M01] Число SQL-primary\", \"\", \".*\"), \"detail\", \"17\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I4",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) ((((sum by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) and on(pg_cluster) ((sum_over_time((((((sum by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) and on(pg_cluster) (((count by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) == on(pg_cluster) (count by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))))))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) / 1), 0.1)), \"reading\", \"$1 primary\", \"observation\", \"(.+)\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M04] Работающий primary по Patroni\", \"\", \".*\"), \"threshold\", \"0 primary\", \"\", \".*\"), \"window\", \"60 с\", \"\", \".*\"), \"sort_key\", \"1 [M04] Работающий primary по Patroni\", \"\", \".*\"), \"detail\", \"26\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (((max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))) unless on(pg_cluster) ((sum by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) > 0) or ((sum by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) and on(pg_cluster) (((count by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) == on(pg_cluster) (count by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))))))))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M04] Работающий primary по Patroni\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M04] Работающий primary по Patroni\", \"\", \".*\"), \"detail\", \"26\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) (((((sum by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) unless on(pg_cluster) ((sum_over_time((((((sum by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) and on(pg_cluster) (((count by (pg_cluster) (((((((max by (pg_cluster,node) ((patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_primary{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) * on(pg_cluster,node) (((((max by (pg_cluster,node) ((patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_running{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) == on(pg_cluster) (count by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))))))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) and on() (vector(${show_all:raw}) == 1)) / 1), 0.1)), \"reading\", \"$1 primary\", \"observation\", \"(.+)\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M04] Работающий primary по Patroni\", \"\", \".*\"), \"threshold\", \"1 primary\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M04] Работающий primary по Patroni\", \"\", \".*\"), \"detail\", \"26\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I5",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((sum_over_time((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Недоступен\", \"observation\", \"^0$\"), \"reading\", \"Доступен\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"Сбор Patroni\", \"\", \".*\"), \"threshold\", \"up = 0\", \"\", \".*\"), \"window\", \"60 с\", \"\", \".*\"), \"sort_key\", \"2 Сбор Patroni\", \"\", \".*\"), \"detail\", \"26\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * (((max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}[1h]))) unless on(pg_cluster,node) (max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"Сбор Patroni\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 Сбор Patroni\", \"\", \".*\"), \"detail\", \"26\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) (((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) unless on(pg_cluster,node) ((sum_over_time((((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) == bool 0) * 6 - 5)[60s:15s]) >= 4)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"Недоступен\", \"observation\", \"^0$\"), \"reading\", \"Доступен\", \"observation\", \"^1$\"), \"object\", \" / \", \"node\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"Сбор Patroni\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 Сбор Patroni\", \"\", \".*\"), \"detail\", \"26\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I6",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) ((((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))))))))) and on(pg_cluster) ((sum_over_time((((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))))))))) == bool 0) * 10 - 9)[120s:15s]) >= 8)))) / 1), 0.1)), \"reading\", \"$1 узл. с лидером\", \"observation\", \"(.+)\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M03] Лидер etcd\", \"\", \".*\"), \"threshold\", \"0 членов видят лидера\", \"\", \".*\"), \"window\", \"2 мин\", \"\", \".*\"), \"sort_key\", \"1 [M03] Лидер etcd\", \"\", \".*\"), \"detail\", \"23\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (((max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))) unless on(pg_cluster) (((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))))))))))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M03] Лидер etcd\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M03] Лидер etcd\", \"\", \".*\"), \"detail\", \"23\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) (((((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))))))))) unless on(pg_cluster) ((sum_over_time((((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))))))))) == bool 0) * 10 - 9)[120s:15s]) >= 8)))) and on() (vector(${show_all:raw}) == 1)) / 1), 0.1)), \"reading\", \"$1 узл. с лидером\", \"observation\", \"(.+)\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M03] Лидер etcd\", \"\", \".*\"), \"threshold\", \"Лидер виден большинству\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M03] Лидер etcd\", \"\", \".*\"), \"detail\", \"23\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I7",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,etcd_node) (\"observation\", round(max by (pg_cluster,etcd_node) ((((((((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1)))) and on(pg_cluster) ((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))))))))))) > 0)))) and on(pg_cluster,etcd_node) ((sum_over_time((((((((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1)))) and on(pg_cluster) ((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))))))))))) > 0)))) == bool 0) * 10 - 9)[120s:15s]) >= 8)))) / 1), 0.1)), \"reading\", \"Лидер недоступен\", \"observation\", \"^0$\"), \"reading\", \"Лидер виден\", \"observation\", \"^1$\"), \"object\", \" / \", \"etcd_node\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"[M03] Член etcd не видит лидера\", \"\", \".*\"), \"threshold\", \"Нет лидера у члена\", \"\", \".*\"), \"window\", \"2 мин\", \"\", \".*\"), \"sort_key\", \"2 [M03] Член etcd не видит лидера\", \"\", \".*\"), \"detail\", \"28\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(count_values by (pg_cluster,etcd_node) (\"observation\", round(max by (pg_cluster,etcd_node) (((((((((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1)))) and on(pg_cluster) ((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))))))))))) > 0)))) unless on(pg_cluster,etcd_node) ((sum_over_time((((((((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1)))) and on(pg_cluster) ((((sum by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) and on(pg_cluster) ((((((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h])))))) >= on(pg_cluster) (floor(count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))) / 2) + 1))) and on(pg_cluster) (((count by (pg_cluster) (((max by (pg_cluster,etcd_node) ((etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(etcd_server_has_leader{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) and on(pg_cluster,etcd_node) ((max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60))) == 1))))) == on(pg_cluster) ((sum by (pg_cluster) (max by (pg_cluster,etcd_node) ((up{pg_cluster=\"$pg_cluster\",job=\"etcd\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}) < 60)))) or (0 * count by (pg_cluster) (max by (pg_cluster,etcd_node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"etcd\"}[1h]))))))))))) > 0)))) == bool 0) * 10 - 9)[120s:15s]) >= 8)))) and on() (vector(${show_all:raw}) == 1)) / 1), 0.1)), \"reading\", \"Лидер недоступен\", \"observation\", \"^0$\"), \"reading\", \"Лидер виден\", \"observation\", \"^1$\"), \"object\", \" / \", \"etcd_node\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M03] Член etcd не видит лидера\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M03] Член etcd не видит лидера\", \"\", \".*\"), \"detail\", \"28\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I8",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) ((((max by (pg_cluster) (changes(patroni_postgres_timeline{pg_cluster=\"$pg_cluster\",job=\"patroni\"}[15m]))) and on(pg_cluster) ((max by (pg_cluster) (changes(patroni_postgres_timeline{pg_cluster=\"$pg_cluster\",job=\"patroni\"}[15m])) > 0)))) / 1), 0.1)), \"reading\", \"$1 изм. за 15 мин\", \"observation\", \"(.+)\"), \"status\", \"Событие\", \"\", \".*\"), \"check\", \"[M02] Изменение timeline\", \"\", \".*\"), \"threshold\", \"≥ 1 изменение\", \"\", \".*\"), \"window\", \"15 мин\", \"\", \".*\"), \"sort_key\", \"4 [M02] Изменение timeline\", \"\", \".*\"), \"detail\", \"27\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (((max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))) unless on(pg_cluster) (max by (pg_cluster) (((((max by (pg_cluster,node) ((patroni_postgres_timeline{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(patroni_postgres_timeline{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"patroni\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"patroni\"}) < 60))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h])))))))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M02] Изменение timeline\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M02] Изменение timeline\", \"\", \".*\"), \"detail\", \"27\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_values by (pg_cluster) (\"observation\", round(max by (pg_cluster) (((((max by (pg_cluster) (changes(patroni_postgres_timeline{pg_cluster=\"$pg_cluster\",job=\"patroni\"}[15m]))) unless on(pg_cluster) ((max by (pg_cluster) (changes(patroni_postgres_timeline{pg_cluster=\"$pg_cluster\",job=\"patroni\"}[15m])) > 0)))) and on() (vector(${show_all:raw}) == 1)) / 1), 0.1)), \"reading\", \"$1 изм. за 15 мин\", \"observation\", \"(.+)\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M02] Изменение timeline\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M02] Изменение timeline\", \"\", \".*\"), \"detail\", \"27\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I9",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,application_name,client_addr) (\"observation\", round(((max by (pg_cluster,node,application_name,client_addr) ((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) and on(pg_cluster,node,application_name,client_addr) ((sum_over_time((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) >= bool 268435456) * 22 - 21)[300s:15s]) >= 20)))) / 1048576)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 МиБ\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"application_name\", \"client_addr\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M07] Отставание асинхронного получателя WAL\", \"\", \".*\"), \"threshold\", \"≥ 256 МиБ\", \"\", \".*\"), \"window\", \"5 мин\", \"\", \".*\"), \"sort_key\", \"1 [M07] Отставание асинхронного получателя WAL\", \"\", \".*\"), \"detail\", \"38\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,application_name,client_addr) (\"observation\", round(((max by (pg_cluster,node,application_name,client_addr) ((((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) and on(pg_cluster,node,application_name,client_addr) ((sum_over_time((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) >= bool 67108864) * 22 - 21)[300s:15s]) >= 20)))) unless on(pg_cluster,node,application_name,client_addr) ((sum_over_time((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) >= bool 268435456) * 22 - 21)[300s:15s]) >= 20)))) / 1048576)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 МиБ\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"application_name\", \"client_addr\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"[M07] Отставание асинхронного получателя WAL\", \"\", \".*\"), \"threshold\", \"≥ 64 МиБ\", \"\", \".*\"), \"window\", \"5 мин\", \"\", \".*\"), \"sort_key\", \"2 [M07] Отставание асинхронного получателя WAL\", \"\", \".*\"), \"detail\", \"38\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I10",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,application_name,client_addr) (\"observation\", round(((max by (pg_cluster,node,application_name,client_addr) (((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) unless on(pg_cluster,node,application_name,client_addr) ((sum_over_time((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) >= bool 268435456) * 22 - 21)[300s:15s]) >= 20) or (sum_over_time((((((((max by (pg_cluster,node,application_name,client_addr) ((pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"} and (time() - timestamp(pgcls_repl_replay_lag_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\",sync_state=\"async\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)) and on(pg_cluster) ((sum by (pg_cluster) (((max by (pg_cluster,node) ((pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_node_is_primary{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) == 1)))) and on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))))) >= bool 67108864) * 22 - 21)[300s:15s]) >= 20)))) and on() (vector(${show_all:raw}) == 1)) / 1048576)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 МиБ\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"application_name\", \"client_addr\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M07] Отставание асинхронного получателя WAL\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M07] Отставание асинхронного получателя WAL\", \"\", \".*\"), \"detail\", \"38\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I11",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,slot_name,slot_type) (\"observation\", round(((max by (pg_cluster,node,slot_name,slot_type) ((((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node,slot_name,slot_type) ((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 3)))) / 1048576)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 МиБ\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"slot_name\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"threshold\", \"Слот lost · значение в МиБ\", \"\", \".*\"), \"window\", \"Сейчас\", \"\", \".*\"), \"sort_key\", \"1 [M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"detail\", \"45\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,slot_name,slot_type) (\"observation\", round(((max by (pg_cluster,node,slot_name,slot_type) ((((((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node,slot_name,slot_type) ((sum_over_time((((((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) >= bool 1073741824)) and on(pg_cluster,node,slot_name,slot_type) ((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_active{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_active{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 0)))) * 42 - 41)[600s:15s]) >= 40)))) unless on(pg_cluster,node,slot_name,slot_type) ((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 3)))) / 1048576)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 МиБ\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"slot_name\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"[M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"threshold\", \"Неактивен и ≥ 1 024 МиБ\", \"\", \".*\"), \"window\", \"10 мин\", \"\", \".*\"), \"sort_key\", \"2 [M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"detail\", \"45\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node,slot_name,slot_type) (0 * (((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_active{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_active{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) or ((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) unless on(pg_cluster,node,slot_name,slot_type) (((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\", \"slot_name\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"detail\", \"45\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,slot_name,slot_type) (\"observation\", round(((max by (pg_cluster,node,slot_name,slot_type) (((((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) unless on(pg_cluster,node,slot_name,slot_type) ((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_wal_status_code{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 3) or (sum_over_time((((((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_retained_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) >= bool 1073741824)) and on(pg_cluster,node,slot_name,slot_type) ((((max by (pg_cluster,node,slot_name,slot_type) ((pgcls_slot_active{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_slot_active{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 0)))) * 42 - 41)[600s:15s]) >= 40)))) and on() (vector(${show_all:raw}) == 1)) / 1048576)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 МиБ\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"slot_name\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M09 M10] Слот удерживает WAL или потерян\", \"\", \".*\"), \"detail\", \"45\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I12",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 95) * 10 - 9)[120s:15s]) >= 8)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 %\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M24] Слоты подключений на исходе\", \"\", \".*\"), \"threshold\", \"≥ 95 %\", \"\", \".*\"), \"window\", \"2 мин\", \"\", \".*\"), \"sort_key\", \"1 [M24] Слоты подключений на исходе\", \"\", \".*\"), \"detail\", \"62\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 80) * 22 - 21)[300s:15s]) >= 20)))) unless on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 95) * 10 - 9)[120s:15s]) >= 8)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 %\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"[M24] Слоты подключений на исходе\", \"\", \".*\"), \"threshold\", \"≥ 80 %\", \"\", \".*\"), \"window\", \"5 мин\", \"\", \".*\"), \"sort_key\", \"2 [M24] Слоты подключений на исходе\", \"\", \".*\"), \"detail\", \"62\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * ((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)) unless on(pg_cluster,node) (((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M24] Слоты подключений на исходе\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M24] Слоты подключений на исходе\", \"\", \".*\"), \"detail\", \"62\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) (((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) unless on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 95) * 10 - 9)[120s:15s]) >= 8) or (sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_conn_used_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 80) * 22 - 21)[300s:15s]) >= 20)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 %\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M24] Слоты подключений на исходе\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M24] Слоты подключений на исходе\", \"\", \".*\"), \"detail\", \"62\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I13",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 10) * 22 - 21)[300s:15s]) >= 20)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 блок.\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M26] Очередь блокировок\", \"\", \".*\"), \"threshold\", \"≥ 10 блокировок\", \"\", \".*\"), \"window\", \"5 мин\", \"\", \".*\"), \"sort_key\", \"1 [M26] Очередь блокировок\", \"\", \".*\"), \"detail\", \"55\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 1) * 10 - 9)[120s:15s]) >= 8)))) unless on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 10) * 22 - 21)[300s:15s]) >= 20)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 блок.\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"[M26] Очередь блокировок\", \"\", \".*\"), \"threshold\", \"≥ 1 блокировки\", \"\", \".*\"), \"window\", \"2 мин\", \"\", \".*\"), \"sort_key\", \"2 [M26] Очередь блокировок\", \"\", \".*\"), \"detail\", \"55\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * ((((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)) unless on(pg_cluster,node) (((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M26] Очередь блокировок\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M26] Очередь блокировок\", \"\", \".*\"), \"detail\", \"55\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) (((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) unless on(pg_cluster,node) ((sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 10) * 22 - 21)[300s:15s]) >= 20) or (sum_over_time((((((max by (pg_cluster,node) ((pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_sess_locks_not_granted{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 1) * 10 - 9)[120s:15s]) >= 8)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 блок.\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M26] Очередь блокировок\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M26] Очередь блокировок\", \"\", \".*\"), \"detail\", \"55\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I14",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,db_name) (\"observation\", round(((max by (pg_cluster,node,db_name) ((((((max by (pg_cluster,node,db_name) ((pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node,db_name) ((sum_over_time((((((max by (pg_cluster,node,db_name) ((pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 95) * 42 - 41)[600s:15s]) >= 40)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 % порога заморозки\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"db_name\"), \"status\", \"Предупреждение\", \"\", \".*\"), \"check\", \"[M19] Возраст XID\", \"\", \".*\"), \"threshold\", \"≥ 95 % от freeze_max_age\", \"\", \".*\"), \"window\", \"10 мин\", \"\", \".*\"), \"sort_key\", \"2 [M19] Возраст XID\", \"\", \".*\"), \"detail\", \"52\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node,db_name) (0 * (((((max by (pg_cluster,node,db_name) ((pgcls_db_size_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_size_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) unless on(pg_cluster,node,db_name) (((max by (pg_cluster,node,db_name) ((pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\", \"db_name\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M19] Возраст XID\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M19] Возраст XID\", \"\", \".*\"), \"detail\", \"52\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,db_name) (\"observation\", round(((max by (pg_cluster,node,db_name) (((((((max by (pg_cluster,node,db_name) ((pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) unless on(pg_cluster,node,db_name) ((sum_over_time((((((max by (pg_cluster,node,db_name) ((pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_xid_pct{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) >= bool 95) * 42 - 41)[600s:15s]) >= 40)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 % порога заморозки\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"db_name\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M19] Возраст XID\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M19] Возраст XID\", \"\", \".*\"), \"detail\", \"52\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I15",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * (((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)) unless on(pg_cluster,node) (((max by (pg_cluster,node,db_name) ((pgcls_db_size_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_size_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"Нет метрик баз PostgreSQL\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 Нет метрик баз PostgreSQL\", \"\", \".*\"), \"detail\", \"86\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I16",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,db_name) (\"observation\", round(((max by (pg_cluster,node,db_name) ((((((max by (pg_cluster,node,db_name) (((increase(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) and count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)))) and on(pg_cluster,node,db_name) ((((max by (pg_cluster,node,db_name) (((increase(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) and count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1))) > 0)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 ош. за 15 мин\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"db_name\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M38] Ошибки контрольных сумм\", \"\", \".*\"), \"threshold\", \"> 0 ошибок\", \"\", \".*\"), \"window\", \"15 мин\", \"\", \".*\"), \"sort_key\", \"1 [M38] Ошибки контрольных сумм\", \"\", \".*\"), \"detail\", \"56\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node,db_name) (0 * (((((((max by (pg_cluster,node,db_name) ((pgcls_db_size_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pgcls_db_size_bytes{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)))) unless on(pg_cluster,node,db_name) (((max by (pg_cluster,node,db_name) (((increase(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) and count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\", \"db_name\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M38] Ошибки контрольных сумм\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M38] Ошибки контрольных сумм\", \"\", \".*\"), \"detail\", \"56\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node,db_name) (\"observation\", round(((max by (pg_cluster,node,db_name) (((((((max by (pg_cluster,node,db_name) (((increase(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) and count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1)))) unless on(pg_cluster,node,db_name) ((((max by (pg_cluster,node,db_name) (((increase(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) and count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(pgcls_db_checksum_failures{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 1))) > 0)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 ош. за 15 мин\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\", \"db_name\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M38] Ошибки контрольных сумм\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M38] Ошибки контрольных сумм\", \"\", \".*\"), \"detail\", \"56\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I17",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * (((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1)) unless on(pg_cluster,node) (((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"Неизвестен режим контрольных сумм\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 Неизвестен режим контрольных сумм\", \"\", \".*\"), \"detail\", \"74\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I18",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) ((0 * (((max by (pg_cluster,node) ((pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"} and (time() - timestamp(pgcls_setting_flag{pg_cluster=\"$pg_cluster\",job=\"postgres\",name=\"data_checksums\"}) < 60)))) and on(pg_cluster,node) ((((max by (pg_cluster,node) ((pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(pg_up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60)))) and on(pg_cluster,node) ((max by (pg_cluster,node) ((up{pg_cluster=\"$pg_cluster\",job=\"postgres\"} and (time() - timestamp(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) < 60))) == 1))) == 1))) == 0) - 1) and on() (vector(${show_all:raw}) == 1))) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Не применимо\", \"\", \".*\"), \"check\", \"[M38] Контрольные суммы выключены\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"7 [M38] Контрольные суммы выключены\", \"\", \".*\"), \"detail\", \"74\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I19",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) ((((max by (pg_cluster,node) (((increase(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) and count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))) and on(pg_cluster,node) ((max by (pg_cluster,node) (((increase(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) and count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56)))) > 0)))) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 OOM за 15 мин\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"Критично\", \"\", \".*\"), \"check\", \"[M41] OOM-kill на хосте\", \"\", \".*\"), \"threshold\", \"> 0 OOM-kill\", \"\", \".*\"), \"window\", \"15 мин\", \"\", \".*\"), \"sort_key\", \"1 [M41] OOM-kill на хосте\", \"\", \".*\"), \"detail\", \"11\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (0 * (((max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h]))) unless on(pg_cluster,node) (max by (pg_cluster,node) (((increase(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) and count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))))) - 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"[M41] OOM-kill на хосте\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 [M41] OOM-kill на хосте\", \"\", \".*\"), \"detail\", \"11\", \"\", \".*\")\nor label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(count_values by (pg_cluster,node) (\"observation\", round(((max by (pg_cluster,node) (((((max by (pg_cluster,node) (((increase(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) and count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56))))) unless on(pg_cluster,node) ((max by (pg_cluster,node) (((increase(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) and count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[15m]) >= 2) and on(__name__,instance,job,pg_cluster,node,db_name) ((sum_over_time((((count_over_time(node_vmstat_oom_kill{pg_cluster=\"$pg_cluster\",job=\"node\",node=\"$node\"}[60s]) > bool 0)) * 58 - 57)[840s:15s]) >= 56)))) > 0)))) and on() (vector(${show_all:raw}) == 1)) / 1)) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), 0.1)), \"reading\", \"$1 OOM за 15 мин\", \"observation\", \"(.+)\"), \"object\", \" / \", \"node\"), \"status\", \"В норме\", \"\", \".*\"), \"check\", \"[M41] OOM-kill на хосте\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"6 [M41] OOM-kill на хосте\", \"\", \".*\"), \"detail\", \"11\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I20",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) ((0 * (((max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) unless on(pg_cluster) (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))))) - 1) and on() (vector(${show_all:raw}) == 1)), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Не применимо\", \"\", \".*\"), \"check\", \"[M03 M05–M08] HA-проверки\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"7 [M03 M05–M08] HA-проверки\", \"\", \".*\"), \"detail\", \"16\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I21",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Требуется настройка\", \"\", \".*\"), \"check\", \"[M08] Число получателей WAL\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"5 [M08] Число получателей WAL\", \"\", \".*\"), \"detail\", \"42\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I22",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (max by (pg_cluster) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",ha=\"patroni\"}[1h]))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Требуется настройка\", \"\", \".*\"), \"check\", \"[M05 M06] Синхронная репликация\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"5 [M05 M06] Синхронная репликация\", \"\", \".*\"), \"detail\", \"40\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I23",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Требуется настройка\", \"\", \".*\"), \"check\", \"[M12 M13] Профиль архивации\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"5 [M12 M13] Профиль архивации\", \"\", \".*\"), \"detail\", \"48\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I24",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * (max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Требуется настройка\", \"\", \".*\"), \"check\", \"[M37] Точки монтирования PGDATA и WAL\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"5 [M37] Точки монтирования PGDATA и WAL\", \"\", \".*\"), \"detail\", \"46\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I25",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (absent(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}) unless on() max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h])))), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"Нет целей сбора PostgreSQL\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 Нет целей сбора PostgreSQL\", \"\", \".*\"), \"detail\", \"19\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I26",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(((max by (pg_cluster,node) (((absent_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\",node=\"$node\"}[1h])) and on(pg_cluster) (max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h]))))))) and on(node) (label_replace(vector(1), \"node\", \"$node\", \"\", \"\"))), \"reading\", \"—\", \"\", \".*\"), \"object\", \" / \", \"node\"), \"status\", \"Нет данных\", \"\", \".*\"), \"check\", \"Нет цели сбора для выбранного узла\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"3 Нет цели сбора для выбранного узла\", \"\", \".*\"), \"detail\", \"19\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        },
+        {
+          "refId": "I27",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (pg_cluster) (0 * max by (pg_cluster) (max by (pg_cluster,node) (present_over_time(up{pg_cluster=\"$pg_cluster\",job=\"postgres\"}[1h]))) - 1), \"reading\", \"—\", \"\", \".*\"), \"status\", \"Активных инцидентов нет\", \"\", \".*\"), \"check\", \"Все доступные проверки\", \"\", \".*\"), \"threshold\", \"—\", \"\", \".*\"), \"window\", \"—\", \"\", \".*\"), \"sort_key\", \"8 Все доступные проверки\", \"\", \".*\"), \"detail\", \"19\", \"\", \".*\"), \"object\", \"Кластер\", \"\", \".*\")",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "status",
+                "check",
+                "pg_cluster",
+                "object",
+                "reading",
+                "threshold",
+                "window",
+                "sort_key",
+                "detail",
+                "node",
+                "db_name"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "sort_key",
+                "desc": false
+              },
+              {
+                "field": "object",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "row_index",
+            "mode": "index"
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "match": "any",
+            "type": "include",
+            "filters": [
+              {
+                "fieldName": "status",
+                "config": {
+                  "id": "notEqual",
+                  "options": {
+                    "value": "Активных инцидентов нет"
+                  }
+                }
+              },
+              {
+                "fieldName": "row_index",
+                "config": {
+                  "id": "equal",
+                  "options": {
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "sort_key": true,
+              "row_index": true,
+              "etcd_node": true,
+              "application_name": true,
+              "client_addr": true,
+              "slot_name": true,
+              "slot_type": true,
+              "mountpoint": true
+            },
+            "indexByName": {
+              "status": 0,
+              "check": 1,
+              "pg_cluster": 2,
+              "object": 3,
+              "reading": 4,
+              "threshold": 5,
+              "window": 6
+            },
+            "renameByName": {
+              "status": "Статус",
+              "check": "Проверка",
+              "pg_cluster": "Кластер",
+              "object": "Объект",
+              "reading": "Сейчас",
+              "threshold": "Порог",
+              "window": "Окно"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "noValue": "—",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Статус"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Критично": {
+                        "text": "Критично",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "Предупреждение": {
+                        "text": "Предупреждение",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "Нет данных": {
+                        "text": "Нет данных",
+                        "color": "yellow",
+                        "index": 2
+                      },
+                      "Событие": {
+                        "text": "Событие",
+                        "color": "blue",
+                        "index": 3
+                      },
+                      "Требуется настройка": {
+                        "text": "Требуется настройка",
+                        "color": "yellow",
+                        "index": 4
+                      },
+                      "В норме": {
+                        "text": "В норме",
+                        "color": "green",
+                        "index": 5
+                      },
+                      "Не применимо": {
+                        "text": "Не применимо",
+                        "color": "text",
+                        "index": 6
+                      },
+                      "Активных инцидентов нет": {
+                        "text": "Активных инцидентов нет",
+                        "color": "green",
+                        "index": 7
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Проверка"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Открыть подробности",
+                    "url": "/d/pg-cluster?${ds:queryparam}&${pg_cluster:queryparam}&${__url_time_range}&viewPanel=${__data.fields.detail}&${node:queryparam}&var-db_name=${__data.fields.db_name:percentencode}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(detail|node|db_name)$/"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "noValue",
+                "value": ""
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 25,
+      "title": "Patroni и etcd · $pg_cluster",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "id": 18,
+      "title": "[M04] Лидеров (Patroni)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg.ha.primary_up: мнение DCS. Расхождение с SQL — повод для тревоги",
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 29
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "count(patroni_primary{pg_cluster=\"$pg_cluster\"} == 1) or vector(0)",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 23,
+      "title": "[M03] etcd: кворум/лидер",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg.dcs.etcd_leader: 0 на любом узле = DCS потеряна, лидер уйдёт в read-only",
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 29
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "min(etcd_server_has_leader{pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "нет",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "да",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 26,
+      "title": "[M04] Роль по версии Patroni",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg.ha.primary_up — авторитетный ответ «кто лидер», в отличие от агрегата по SQL",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "patroni_primary{pg_cluster=\"$pg_cluster\"}",
+          "refId": "A",
+          "legendFormat": "{{node}} primary"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "patroni_replica{pg_cluster=\"$pg_cluster\"}",
+          "refId": "B",
+          "legendFormat": "{{node}} replica"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "patroni_standby_leader{pg_cluster=\"$pg_cluster\"}",
+          "refId": "C",
+          "legendFormat": "{{node}} standby-leader"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "patroni_sync_standby{pg_cluster=\"$pg_cluster\"}",
+          "refId": "D",
+          "legendFormat": "{{node}} sync-standby"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "max": 1.2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 27,
+      "title": "[M02] Timeline узлов (сдвиг = был failover)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg.cluster.timeline_change. Счётчик переключений за окно — на панели справа",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "patroni_postgres_timeline{pg_cluster=\"$pg_cluster\"}",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": null,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 28,
+      "title": "[M03] Возраст связи с DCS и смены лидера etcd",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Рост возраста dcs_last_seen = узел потерял DCS. pg.dcs.etcd_leader",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "time() - patroni_dcs_last_seen{pg_cluster=\"$pg_cluster\"}",
+          "refId": "A",
+          "legendFormat": "DCS last seen {{node}}, с"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "etcd_server_leader_changes_seen_total{pg_cluster=\"$pg_cluster\"}",
+          "refId": "B",
+          "legendFormat": "etcd leader changes {{etcd_node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "id": 29,
+      "title": "[M02] Переключений TL за окно",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "pg.cluster.timeline_change: changes() > 0 — был failover/switchover",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "max(changes(patroni_postgres_timeline{pg_cluster=\"$pg_cluster\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 30,
+      "title": "[M04] Patroni paused",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "В paused Patroni не делает failover",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "max(patroni_is_paused{pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "нет",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "да",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 31,
+      "title": "[M04] Кластер без лока (unlocked)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "max(patroni_cluster_unlocked{pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "нет",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "да",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 32,
+      "title": "[доп] pending_restart узлов",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Конфиг применён не полностью — нужен рестарт",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(patroni_pending_restart{pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 33,
+      "title": "[M03] etcd-узлов онлайн",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "Кворум 3 узлов: допустимо падение одного",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(up{job=\"etcd\", pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 34,
+      "title": "[M04] Patroni: PG запущен",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(patroni_postgres_running{pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 35,
+      "title": "[M08] Реплик в streaming",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "sum(patroni_postgres_streaming{pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "id": 36,
+      "title": "[доп] Накат приостановлен",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 40
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "max(pgcls_node_recovery_paused{pg_cluster=\"$pg_cluster\"})",
+          "refId": "A",
+          "legendFormat": "{{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "нет",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "да",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    }
+  ]
+}
