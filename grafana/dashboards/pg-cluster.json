@@ -20,6 +20,15 @@
   "graphTooltip": 1,
   "links": [
     {
+      "title": "Инциденты",
+      "type": "link",
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "url": "/d/pg-incidents"
+    },
+    {
       "title": "Обслуживание: таблицы и запросы",
       "type": "dashboards",
       "tags": [
