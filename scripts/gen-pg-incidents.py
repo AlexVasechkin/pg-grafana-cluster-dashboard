@@ -484,12 +484,8 @@ def patroni_etcd_panels(start_y):
 def generate(profiles):
     rules = Dashboard()
     build_checks(rules, profiles)
-    panels = visual_panels()
-    panels.extend(patroni_etcd_panels(max(p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels)))
-    incidents_y = max(p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels)
-    # A new Grafana row keeps the table visible when Patroni and etcd are collapsed.
-    panels.append({"id": 37, "type": "row", "title": "Инциденты", "collapsed": False,
-                   "gridPos": {"x": 0, "y": incidents_y, "w": 24, "h": 1}, "panels": []})
+    availability, *trends = visual_panels()
+    incidents_y = availability["gridPos"]["y"] + availability["gridPos"]["h"]
     columns = {"status": "Статус", "check": "Проверка", "pg_cluster": "Кластер", "object": "Объект",
                "reading": "Сейчас", "threshold": "Порог", "window": "Окно"}
     # The hidden sort key keeps critical rows at the top regardless of the datasource row order.
@@ -501,7 +497,7 @@ def generate(profiles):
              "title": "[M01–M10, M12–M13, M19, M24, M26, M37–M38, M41] Инциденты · $pg_cluster / $node",
              "datasource": DS,
              "description": "Оценка на конец выбранного периода. Режим «Все проверки» показывает наблюдаемые штатные состояния.",
-             "gridPos": {"x": 0, "y": incidents_y + 1, "w": 24, "h": 14}, "targets": rules.targets,
+             "gridPos": {"x": 0, "y": incidents_y, "w": 24, "h": 14}, "targets": rules.targets,
              "transformations": [
                  {"id": "filterFieldsByName", "options": {"include": {"names": [
                      *columns, "sort_key", "detail", "node", "db_name"]}}},
@@ -536,6 +532,10 @@ def generate(profiles):
                                  ]},
                              ]},
              "options": {"showHeader": True, "cellHeight": "sm", "footer": {"show": False}}}
+    for trend in trends:
+        trend["gridPos"]["y"] += table["gridPos"]["h"]
+    panels = [availability, table, *trends]
+    panels.extend(patroni_etcd_panels(max(p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels)))
     job_query = 'label_values(pg_up{pg_cluster!=""}, job)'
     cluster_query = 'label_values(up{job="$job"}, pg_cluster)'
     node_query = 'label_values(up{job="$job", pg_cluster="$pg_cluster"}, node)'
@@ -560,7 +560,7 @@ def generate(profiles):
                  "query": "Инциденты : 0,Все проверки : 1", "current": {"text": "Инциденты", "value": "0"},
                  "options": [{"text": "Инциденты", "value": "0", "selected": True},
                              {"text": "Все проверки", "value": "1", "selected": False}]},
-            ]}, "panels": [*panels, table]}
+            ]}, "panels": panels}
 
 
 def main():
